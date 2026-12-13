@@ -5,6 +5,8 @@
 using namespace bgf;
 using namespace std;
 
+// ==================== MemoryTTTBoard ====================
+
 MemoryTTTBoard::MemoryTTTBoard()
     : Board<char>(3, 3, BLANK) {
 }
@@ -86,7 +88,7 @@ vector<vector<char>> MemoryTTTBoard::get_display_matrix() const {
     return display;
 }
 
-
+// ==================== MemoryTTTConsoleUI ====================
 
 MemoryTTTConsoleUI::MemoryTTTConsoleUI()
     : ConsoleUI<char>(3) {
@@ -123,5 +125,6 @@ optional<Move<char>> MemoryTTTConsoleUI::get_human_move(const Player<char>& play
         cout << "Invalid input. Please enter two numbers between 0 and 2: ";
     }
 
+    cin.ignore(numeric_limits<streamsize>::max(), '\n');
     return Move<char>(x, y, player.get_symbol());
 }
