@@ -1,170 +1,37 @@
-#include "Numerical_TTT.h"
-#include <iostream>
-#include <limits>
+#pragma once
 
-// ==================== NumTTT_Board ====================
+#include "BoardGame_Framework.h"
+#include <array>
+#include <memory>
+#include <optional>
+#include <vector>
 
-NumTTT_Board::NumTTT_Board()
-    : bgf::Board<int>(3, 3, 0) {
-    used.fill(false);
-}
+class NumTTT_Board : public bgf::Board<int> {
+private:
+    std::array<bool, 10> used{};
 
-bool NumTTT_Board::update_board(const bgf::Move<int>& move) {
-    int x = move.get_x();
-    int y = move.get_y();
-    int val = move.get_symbol();
-
-    if (!in_bounds(x, y) || board[x][y] != 0) {
-        return false;
+    bool check_line(int a, int b, int c) const {
+        return (a != 0 && b != 0 && c != 0 && (a + b + c == 15));
     }
 
-    if (val < 1 || val > 9 || used[val]) {
-        return false;
-    }
+public:
+    NumTTT_Board();
 
-    bool is_player1_turn = (n_moves % 2 == 0);
-    if (is_player1_turn && (val % 2 == 0)) {
-        return false;
-    }
-    if (!is_player1_turn && (val % 2 != 0)) {
-        return false;
-    }
+    bool update_board(const bgf::Move<int>& move) override;
+    bool undo_move(const bgf::Move<int>& move) override;
+    bool is_win(const bgf::Player<int>& player) const override;
+    bool is_draw(const bgf::Player<int>& player) const override;
+    std::unique_ptr<bgf::Board<int>> clone() const override;
+    std::vector<bgf::Move<int>> get_valid_moves(int symbol) const override;
 
-    board[x][y] = val;
-    used[val] = true;
-    ++n_moves;
-    return true;
-}
+    std::vector<int> get_available_numbers(bool is_odd) const;
+    static bool is_odd_symbol(int sym);
+};
 
-bool NumTTT_Board::undo_move(const bgf::Move<int>& move) {
-    int x = move.get_x();
-    int y = move.get_y();
-    int val = move.get_symbol();
+class NumTTT_ConsoleUI : public bgf::ConsoleUI<int> {
+public:
+    NumTTT_ConsoleUI();
 
-    if (!in_bounds(x, y) || board[x][y] == 0) {
-        return false;
-    }
-
-    int stored_val = board[x][y];
-    board[x][y] = 0;
-    if (stored_val >= 1 && stored_val <= 9) {
-        used[stored_val] = false;
-    }
-    if (val >= 1 && val <= 9) {
-        used[val] = false;
-    }
-    --n_moves;
-    return true;
-}
-
-bool NumTTT_Board::is_win(const bgf::Player<int>& player) const {
-    (void)player;
-    for (int i = 0; i < 3; ++i) {
-        if (check_line(board[i][0], board[i][1], board[i][2])) return true;
-        if (check_line(board[0][i], board[1][i], board[2][i])) return true;
-    }
-
-    return check_line(board[0][0], board[1][1], board[2][2]) ||
-           check_line(board[0][2], board[1][1], board[2][0]);
-}
-
-bool NumTTT_Board::is_draw(const bgf::Player<int>& player) const {
-    return n_moves == 9 && !is_win(player);
-}
-
-std::unique_ptr<bgf::Board<int>> NumTTT_Board::clone() const {
-    return std::make_unique<NumTTT_Board>(*this);
-}
-
-std::vector<bgf::Move<int>> NumTTT_Board::get_valid_moves(int symbol) const {
-    std::vector<bgf::Move<int>> valid;
-    if (n_moves >= 9) return valid;
-
-    bool expected_odd = (n_moves % 2 == 0);
-    if (is_odd_symbol(symbol) != expected_odd) {
-        return valid;
-    }
-
-    std::vector<int> avail = get_available_numbers(expected_odd);
-    valid.reserve((9 - n_moves) * avail.size());
-
-    for (int i = 0; i < rows; ++i) {
-        for (int j = 0; j < columns; ++j) {
-            if (board[i][j] == 0) {
-                for (int num : avail) {
-                    valid.emplace_back(i, j, num);
-                }
-            }
-        }
-    }
-
-    return valid;
-}
-
-std::vector<int> NumTTT_Board::get_available_numbers(bool is_odd) const {
-    std::vector<int> avail;
-    for (int num = (is_odd ? 1 : 2); num <= 9; num += 2) {
-        if (!used[num]) {
-            avail.push_back(num);
-        }
-    }
-    return avail;
-}
-
-bool NumTTT_Board::is_odd_symbol(int sym) {
-    return (sym % 2 != 0);
-}
-
-// ==================== NumTTT_ConsoleUI ====================
-
-NumTTT_ConsoleUI::NumTTT_ConsoleUI()
-    : bgf::ConsoleUI<int>(3) {
-}
-
-std::array<std::shared_ptr<bgf::Player<int>>, 2> NumTTT_ConsoleUI::setup_players() {
-    std::string name1 = prompt_player_name("Player 1 (Odd: 1, 3, 5, 7, 9)");
-    bgf::PlayerType type1 = prompt_player_type("Player 1");
-
-    std::string name2 = prompt_player_name("Player 2 (Even: 2, 4, 6, 8)");
-    bgf::PlayerType type2 = prompt_player_type("Player 2");
-
-    auto make_p = [](const std::string& name, int sym, bgf::PlayerType type) -> std::shared_ptr<bgf::Player<int>> {
-        switch (type) {
-        case bgf::PlayerType::RANDOM:
-            return std::make_shared<bgf::RandomPlayer<int>>(name, sym);
-        case bgf::PlayerType::AI:
-        case bgf::PlayerType::HUMAN:
-        default:
-            return std::make_shared<bgf::Player<int>>(name, sym, bgf::PlayerType::HUMAN);
-        }
-    };
-
-    return {
-        make_p(name1, 1, type1),
-        make_p(name2, 2, type2)
-    };
-}
-
-std::optional<bgf::Move<int>> NumTTT_ConsoleUI::get_human_move(const bgf::Player<int>& player) {
-    int x, y, val;
-    bool is_odd = (player.get_symbol() % 2 != 0);
-
-    const NumTTT_Board* b = dynamic_cast<const NumTTT_Board*>(player.get_board_ptr());
-    if (b != nullptr) {
-        std::vector<int> avail = b->get_available_numbers(is_odd);
-        std::cout << player.get_name() << "'s remaining numbers: ";
-        for (size_t i = 0; i < avail.size(); ++i) {
-            std::cout << avail[i] << (i + 1 < avail.size() ? ", " : "");
-        }
-        std::cout << "\n";
-    }
-
-    std::cout << player.get_name() << ", enter row (0-2), column (0-2), and number: ";
-    while (!(std::cin >> x >> y >> val)) {
-        std::cin.clear();
-        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-        std::cout << "Invalid input. Please enter three integers (row, col, number): ";
-    }
-
-    return bgf::Move<int>(x, y, val);
-}
+    std::array<std::shared_ptr<bgf::Player<int>>, 2> setup_players() override;
+    std::optional<bgf::Move<int>> get_human_move(const bgf::Player<int>& player) override;
+};
