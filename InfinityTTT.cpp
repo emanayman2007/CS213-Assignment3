@@ -5,6 +5,8 @@
 using namespace bgf;
 using namespace std;
 
+// ==================== InfinityTTTBoard ====================
+
 InfinityTTTBoard::InfinityTTTBoard()
     : Board<char>(3, 3, BLANK) {
 }
@@ -85,6 +87,8 @@ vector<Move<char>> InfinityTTTBoard::get_valid_moves(char symbol) const {
 }
 
 
+// ==================== InfinityTTTConsoleUI ====================
+
 InfinityTTTConsoleUI::InfinityTTTConsoleUI()
     : ConsoleUI<char>(3) {
 }
@@ -120,5 +124,6 @@ optional<Move<char>> InfinityTTTConsoleUI::get_human_move(const Player<char>& pl
         cout << "Invalid input. Please enter two numbers between 0 and 2: ";
     }
 
+    cin.ignore(numeric_limits<streamsize>::max(), '\n');
     return Move<char>(x, y, player.get_symbol());
 }
